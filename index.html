@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Hardware Hunter: Cyber Chaos PRO</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&family=Exo+2:wght@300;700&display=swap');
+        
+        body { 
+            margin: 0; background: #050510; color: #fff; font-family: 'Exo 2', sans-serif; 
+            overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; 
+        }
+
+        .main-bg {
+            position: fixed; inset: 0;
+            background: linear-gradient(135deg, #1a0033, #001a33, #1a0033); 
+            background-size: 400% 400%;
+            animation: gradientPulse 12s ease infinite;
+            z-index: -1;
+        }
+
+        @keyframes gradientPulse {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .game-wrapper { 
+            display: flex; gap: 20px; padding: 20px; 
+            background: rgba(255, 255, 255, 0.05); border-radius: 24px; 
+            border: 2px solid #00e5ff; position: relative; backdrop-filter: blur(10px);
+        }
+        
+        canvas { background: radial-gradient(circle, #0d0d1a 0%, #000 100%); border-radius: 12px; position: relative; z-index: 1; }
+        
+        .pc-build-panel { 
+            width: 220px; background: rgba(13, 13, 26, 0.9); border: 2px solid #ff007f; 
+            border-radius: 16px; padding: 15px; display: flex; flex-direction: column; gap: 8px; position: relative;
+        }
+        
+        .slot { padding: 8px; background: rgba(255, 255, 255, 0.05); border-radius: 6px; font-size: 11px; font-family: 'Orbitron'; color: #00e5ff; text-transform: uppercase;}
+        .slot.installed { background: rgba(0, 255, 128, 0.2); color: #00ff80; border: 1px solid #00ff80; text-shadow: 0 0 5px #00ff80;}
+
+        .overlay { 
+            position: absolute; inset: 0; background: rgba(0, 0, 15, 0.98); 
+            z-index: 100; display: flex; flex-direction: column; align-items: center; 
+            justify-content: center; border-radius: 24px; text-align: center; border: 2px solid #ff007f;
+        }
+
+        /* Фікс кнопки меню */
+        .settings-btn {
+            position: absolute; top: -45px; right: 0; 
+            background: #0d0d1a; border: 2px solid #00e5ff; color: #00e5ff; 
+            padding: 8px 16px; cursor: pointer; border-radius: 8px; 
+            font-family: 'Orbitron'; font-size: 13px; z-index: 200;
+            transition: 0.3s; box-shadow: 0 0 10px rgba(0, 229, 255, 0.2);
+        }
+        .settings-btn:hover { background: #00e5ff; color: #000; }
+
+        .menu-modal {
+            background: rgba(10, 10, 30, 0.95); padding: 30px; border-radius: 15px;
+            border: 2px solid #00e5ff; display: flex; flex-direction: column; gap: 15px;
+            z-index: 210; box-shadow: 0 0 40px #000;
+        }
+
+        .instruction-box {
+            background: rgba(255, 255, 255, 0.05); border: 1px border #00e5ff;
+            padding: 15px; border-radius: 12px; margin: 20px 0; text-align: left; font-size: 14px; width: 80%;
+        }
+
+        .hidden { display: none !important; }
+        
+        button { 
+            padding: 15px 35px; font-size: 16px; font-family: 'Orbitron'; font-weight: 900;
+            background: linear-gradient(90deg, #00ff80, #ccff66); color: #000; 
+            border: none; border-radius: 8px; cursor: pointer; transition: 0.2s; text-transform: uppercase;
+        }
+        button:hover { transform: scale(1.05); filter: brightness(1.1); }
+        .btn-blue { background: linear-gradient(90deg, #00e5ff, #0077ff); color: #fff; }
+        .btn-red { background: linear-gradient(90deg, #ff007f, #ff0033); color: #fff; }
+
+        input { padding: 12px; border-radius: 8px; border: 1px solid #00e5ff; background: rgba(0,0,0,0.5); color: #fff; font-family: 'Orbitron'; margin-bottom: 20px; text-align: center; }
+        .info { position: absolute; top: 20px; display: flex; gap: 40px; font-family: 'Orbitron'; font-size: 18px; width: 100%; justify-content: center; pointer-events: none; z-index: 10; }
+        
+        #level-up-overlay .level-up-text { font-size: 80px; color: #00ff80; text-shadow: 0 0 20px #00ff80; font-family: 'Orbitron'; }
+    </style>
+</head>
+<body>
+    <div class="main-bg"></div>
+
+    <div id="auth-screen" class="overlay">
+        <h1 style="font-family: 'Orbitron'; font-size: 40px; color: #00e5ff;">SYSTEM LOGIN</h1>
+        <p>Введіть ідентифікатор оператора:</p>
+        <input type="text" id="username" placeholder="NAME_ID" maxlength="12">
+        <button onclick="handleAuth()">ПІДКЛЮЧИТИСЯ</button>
+    </div>
+
+    <div id="start-screen" class="overlay hidden">
+        <h1 style="font-family: 'Orbitron'; font-size: 45px; margin: 0; text-shadow: 0 0 20px #00e5ff;">HARDWARE HUNTER</h1>
+        <h3 style="color: #ff007f; margin-bottom: 5px;">CYBER CHAOS PRO</h3>
+        
+        <p style="font-size: 18px;">Вітаємо, Оператор <span id="saved-name-span" style="color:#00ff80; font-weight: bold;"></span></p>
+
+        <div class="instruction-box">
+            <h4 style="margin-top: 0; color: #00e5ff; border-bottom: 1px solid #333; padding-bottom: 5px;">ІНСТРУКЦІЯ ТА КЕРУВАННЯ:</h4>
+            <p>• <b>WASD / Стрілки:</b> Рух твого прототипу.</p>
+            <p>• <b>Мишка / Space:</b> Стрільба (якщо ти Чоловічок).</p>
+            <p>• <b>ESC / Кнопка меню:</b> Пауза та зміна налаштувань.</p>
+            <p>• <b>Мета:</b> Збирай блакитні деталі для ПК. Збереш 7 — перейдеш на новий рівень. Всього 8 рівнів.</p>
+            <p style="color: #ff0033;">• <b>Увага:</b> Не торкайся червоних ВІРУСІВ — вони пошкоджують систему (❤️)!</p>
+        </div>
+
+        <button onclick="showChoice()">ПОЧАТИ МІСІЮ</button>
+        <p style="margin-top:20px; font-size:10px; cursor:pointer; color:#555;" onclick="clearUser()">скинути користувача</p>
+    </div>
+
+    <div id="choice-screen" class="overlay hidden">
+        <h2 style="font-family: 'Orbitron'; margin-bottom: 30px;">ОБЕРИ ПРОТОТИП</h2>
+        <div style="display: flex; gap: 20px;">
+            <button onclick="selectChar('human')">ЧОЛОВІЧОК</button>
+            <button class="btn-blue" onclick="selectChar('car')">МАШИНКА</button>
+        </div>
+    </div>
+
+    <div id="pause-menu" class="overlay hidden" style="background: rgba(0,0,0,0.9);">
+        <div class="menu-modal">
+            <h2 style="font-family: 'Orbitron'; margin: 0; color: #00e5ff;">SYSTEM PAUSE</h2>
+            <button onclick="togglePause()">ПРОДОВЖИТИ</button>
+            <button class="btn-blue" id="switch-btn" onclick="switchPrototype()">ЗМІНИТИ НА МАШИНКУ</button>
+            <button class="btn-red" onclick="location.reload()">ВИЙТИ В МЕНЮ</button>
+        </div>
+    </div>
+
+    <div id="level-up-overlay" class="overlay hidden"><div class="level-up-text">LEVEL UP!</div></div>
+    <div id="result-screen" class="overlay hidden"><h1 id="result-title"></h1><button onclick="location.reload()">В МЕНЮ</button></div>
+
+    <div class="info hidden" id="game-info">
+        <div id="player-name-display"></div>
+        <div id="level-display" style="color: #ffff00;">РІВЕНЬ: 1</div>
+        <div style="color: #00ff80;">ЗБІРКА: <span id="progress-text">0/7</span></div>
+        <div style="color: #ff3399;">❤️ <span id="lives">10</span></div>
+    </div>
+
+    <div class="game-wrapper hidden" id="game-area">
+        <button class="settings-btn" onclick="togglePause()">⚙ МЕНЮ</button>
+        <canvas id="gameCanvas"></canvas>
+        <div id="pc-panel" class="pc-build-panel"></div>
+    </div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = 800; canvas.height = 600;
+
+let userName = "", currentLevel = 1, lives = 10, isGameOver = false, isTransitioning = false, frameCount = 0, spawnClock, isPaused = false;
+let playerType = 'human';
+let bullets = [], targets = [], installed = new Set();
+const keys = {};
+
+const compsUA = ["Процесор", "Відеокарта", "Оперативка", "SSD Диск", "Материнка", "Блок живлення", "Корпус"];
+const compsEN = ["CPU UNIT", "GPU CORE", "RAM MODULE", "NVME SSD", "MOTHERBOARD", "PSU UNIT", "PC CASE"];
+
+window.onkeydown = e => { 
+    keys[e.code] = true; 
+    if(e.code === 'Escape') togglePause();
+};
+window.onkeyup = e => keys[e.code] = false;
+
+const mouse = { x: 400, y: 300, pressed: false };
+canvas.onmousemove = e => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left; mouse.y = e.clientY - rect.top;
+};
+canvas.onmousedown = () => mouse.pressed = true;
+canvas.onmouseup = () => mouse.pressed = false;
+
+let player = { x: 400, y: 300, angle: 0, speed: 0, lastShot: 0, flash: 0 };
+
+window.onload = () => {
+    const savedName = localStorage.getItem('hardwareHunterUser');
+    if (savedName) {
+        userName = savedName;
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('start-screen').classList.remove('hidden');
+        document.getElementById('saved-name-span').innerText = userName.toUpperCase();
+    }
+};
+
+function handleAuth() {
+    const input = document.getElementById('username').value.trim();
+    if (input.length < 2) return;
+    userName = input;
+    localStorage.setItem('hardwareHunterUser', userName);
+    location.reload();
+}
+
+function clearUser() { localStorage.removeItem('hardwareHunterUser'); location.reload(); }
+function showChoice() { document.getElementById('start-screen').classList.add('hidden'); document.getElementById('choice-screen').classList.remove('hidden'); }
+
+function selectChar(type) {
+    playerType = type;
+    document.getElementById('choice-screen').classList.add('hidden');
+    document.getElementById('game-area').classList.remove('hidden');
+    document.getElementById('game-info').classList.remove('hidden');
+    document.getElementById('player-name-display').innerText = userName.toUpperCase();
+    resetLevel();
+    loop();
+}
+
+function togglePause() {
+    if (isGameOver || isTransitioning) return;
+    isPaused = !isPaused;
+    document.getElementById('pause-menu').classList.toggle('hidden', !isPaused);
+    document.getElementById('switch-btn').innerText = playerType === 'human' ? "ЗМІНИТИ НА МАШИНКУ" : "ЗМІНИТИ НА ЧОЛОВІЧКА";
+}
+
+function switchPrototype() {
+    playerType = (playerType === 'human' ? 'car' : 'human');
+    player.speed = 0; 
+    canvas.style.cursor = playerType === 'human' ? 'crosshair' : 'default';
+    togglePause();
+}
+
+function initPanel() {
+    const panel = document.getElementById('pc-panel');
+    panel.innerHTML = '<h3 style="text-align:center; color:#ff007f; font-size:14px; margin:0 0 10px 0;">ДЕТАЛІ</h3>';
+    const names = currentLevel >= 5 ? compsEN : compsUA;
+    names.forEach((name, i) => {
+        const div = document.createElement('div');
+        div.className = 'slot' + (installed.has(i) ? ' installed' : '');
+        div.id = `slot-${i}`;
+        div.innerText = (installed.has(i) ? '✔ ' : '◈ ') + name;
+        panel.appendChild(div);
+    });
+}
+
+function resetLevel() {
+    installed.clear(); targets = []; bullets = [];
+    player.x = 400; player.y = 300;
+    document.getElementById('progress-text').innerText = `0/7`;
+    document.getElementById('level-display').innerText = `РІВЕНЬ: ${currentLevel}`;
+    initPanel();
+    if(spawnClock) clearInterval(spawnClock);
+    spawnClock = setInterval(spawn, Math.max(1200 - (currentLevel * 100), 350));
+}
+
+function spawn() {
+    if (isGameOver || isTransitioning || isPaused) return;
+    const isVirus = Math.random() < (0.3 + currentLevel * 0.05);
+    const side = Math.floor(Math.random() * 4);
+    let x, y, vx, vy;
+    const s = 1.6 + (currentLevel * 0.3);
+    if (side === 0) { x = Math.random() * 800; y = -30; vx = (Math.random()-0.5); vy = s; }
+    else if (side === 1) { x = 830; y = Math.random() * 600; vx = -s; vy = (Math.random()-0.5); }
+    else if (side === 2) { x = Math.random() * 800; y = 630; vx = (Math.random()-0.5); vy = -s; }
+    else { x = -30; y = Math.random() * 600; vx = s; vy = (Math.random()-0.5); }
+    const id = Math.floor(Math.random() * 7);
+    const names = currentLevel >= 5 ? compsEN : compsUA;
+    targets.push({ x, y, vx, vy, isVirus, id, name: isVirus ? "ВІРУС" : names[id], color: isVirus ? "#ff0033" : "#00e5ff" });
+}
+
+function update() {
+    if (isGameOver || isTransitioning || isPaused) return;
+    if (player.flash > 0) player.flash--;
+
+    if (playerType === 'car') {
+        if (keys['KeyW'] || keys['ArrowUp']) player.speed += 0.25;
+        if (keys['KeyS'] || keys['ArrowDown']) player.speed -= 0.2;
+        if (Math.abs(player.speed) > 0.1) {
+            const dir = player.speed > 0 ? 1 : -1;
+            if (keys['KeyA'] || keys['ArrowLeft']) player.angle -= 0.07 * dir;
+            if (keys['KeyD'] || keys['ArrowRight']) player.angle += 0.07 * dir;
+        }
+        player.speed *= 0.96;
+        player.x += Math.cos(player.angle) * player.speed;
+        player.y += Math.sin(player.angle) * player.speed;
+    } else {
+        let vx = 0, vy = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) vy = -1;
+        if (keys['KeyS'] || keys['ArrowDown']) vy = 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) vx = -1;
+        if (keys['KeyD'] || keys['ArrowRight']) vx = 1;
+        if(vx!==0 && vy!==0) { vx *= 0.7; vy *= 0.7; }
+        player.x += vx * 8; player.y += vy * 8;
+        player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+        if (mouse.pressed || keys['Space']) {
+            const now = Date.now();
+            if (now - player.lastShot > 180) {
+                bullets.push({ x: player.x, y: player.y, vx: Math.cos(player.angle) * 14, vy: Math.sin(player.angle) * 14 });
+                player.lastShot = now; player.flash = 3;
+            }
+        }
+    }
+
+    if (player.x < 0) player.x = 800; if (player.x > 800) player.x = 0;
+    if (player.y < 0) player.y = 600; if (player.y > 600) player.y = 0;
+
+    bullets.forEach((b, i) => { 
+        b.x += b.vx; b.y += b.vy; 
+        if(b.x<0||b.x>800||b.y<0||b.y>600) bullets.splice(i,1);
+        targets.forEach((t, ti) => {
+            if (Math.hypot(b.x - t.x, b.y - t.y) < 25) { handleHit(t, ti); bullets.splice(i, 1); }
+        });
+    });
+
+    targets.forEach((t, i) => {
+        t.x += t.vx; t.y += t.vy;
+        if (Math.hypot(player.x - t.x, player.y - t.y) < (playerType === 'car' ? 35 : 25)) handleHit(t, i);
+        if (t.x < -100 || t.x > 900 || t.y < -100 || t.y > 700) targets.splice(i, 1);
+    });
+
+    document.getElementById('lives').innerText = lives;
+    if (lives <= 0) end(false);
+}
+
+function handleHit(t, i) {
+    if (t.isVirus) { lives--; targets.splice(i, 1); }
+    else {
+        if (!installed.has(t.id)) {
+            installed.add(t.id);
+            const slot = document.getElementById(`slot-${t.id}`);
+            if(slot) { slot.classList.add('installed'); slot.innerText = "✔ " + t.name; }
+            document.getElementById('progress-text').innerText = `${installed.size}/7`;
+            targets.splice(i, 1);
+            if (installed.size >= 7) triggerLevelUp();
+        } else targets.splice(i, 1);
+    }
+}
+
+function triggerLevelUp() {
+    if (isTransitioning) return;
+    isTransitioning = true;
+    const ov = document.getElementById('level-up-overlay');
+    ov.classList.remove('hidden'); 
+    setTimeout(() => ov.classList.add('active'), 10);
+    setTimeout(() => {
+        ov.classList.remove('active'); 
+        setTimeout(() => ov.classList.add('hidden'), 300);
+        currentLevel++; 
+        if(currentLevel > 8) end(true);
+        else { resetLevel(); isTransitioning = false; }
+    }, 1500);
+}
+
+function draw() {
+    ctx.clearRect(0, 0, 800, 600);
+    frameCount++;
+
+    targets.forEach(t => {
+        ctx.strokeStyle = t.color; ctx.lineWidth = 2; ctx.beginPath();
+        ctx.arc(t.x, t.y, 20, 0, Math.PI*2); ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.font = "9px Orbitron"; ctx.textAlign = "center";
+        ctx.fillText(t.name, t.x, t.y + 4);
+    });
+
+    bullets.forEach(b => { ctx.fillStyle = "#ccff66"; ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI*2); ctx.fill(); });
+
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    if (playerType === 'car') {
+        ctx.rotate(player.angle);
+        ctx.fillStyle = "#ff007f"; ctx.fillRect(-22, -12, 44, 24); 
+        ctx.fillStyle = "#00e5ff"; ctx.fillRect(8, -8, 6, 16);
+        ctx.fillStyle = "#fff"; ctx.fillRect(20, -10, 4, 6); ctx.fillRect(20, 4, 4, 6);
+    } else {
+        ctx.save(); ctx.rotate(player.angle);
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(15, -5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 5); ctx.lineTo(15, 2); ctx.stroke();
+        ctx.fillStyle = "#555"; ctx.fillRect(12, -8, 15, 6); ctx.fillRect(12, -4, 5, 8);
+        if(player.flash > 0) { ctx.fillStyle = "#ffff00"; ctx.beginPath(); ctx.arc(32, -5, 6, 0, Math.PI*2); ctx.fill(); }
+        ctx.restore();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, -15, 8, 0, Math.PI*2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(0, 12); ctx.stroke();
+        let anim = (keys['KeyW']||keys['KeyS']||keys['KeyA']||keys['KeyD']) && !isPaused ? Math.sin(frameCount * 0.2) * 8 : 0;
+        ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(-6 - anim, 25); ctx.moveTo(0, 12); ctx.lineTo(6 + anim, 25); ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function end(win) { isGameOver = true; clearInterval(spawnClock); document.getElementById('result-screen').classList.remove('hidden'); document.getElementById('result-title').innerText = win ? "ПЕРЕМОГА!" : "КРАХ СИСТЕМИ"; }
+function loop() { update(); draw(); if(!isGameOver) requestAnimationFrame(loop); }
+</script>
+</body>
+</html>
